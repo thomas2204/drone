@@ -530,25 +530,32 @@ void audio(void *argument)
   /* USER CODE BEGIN audio */
   FC_Telemetry_t telemetry;
   uint32_t last_mode = UINT32_MAX; /* No mode has been announced yet. */
-  AudioPlayer_Play("0:/sound1.wav", 20);
+  FC_GuidedMotion last_motion = FC_GUIDED_MOTION_NONE;
+  const uint8_t volume_percent = 80U;
+  AudioPlayer_Play("0:/sound1.wav", volume_percent);
   for (;;)
   {
-    
     if (MAVLink_GetTelemetry(&telemetry) &&
-        telemetry.heartbeat_count != 0U &&
-        telemetry.flight_mode != last_mode)
+        telemetry.heartbeat_count != 0U)
     {
-      /* Remember first, so a missing WAV will not cause repeated attempts. */
-      last_mode = telemetry.flight_mode;
-
-      /* ArduPilot Copter mode IDs: 2 = Alt Hold, 5 = Loiter. */
-      if (last_mode == 2U)
-      {
-        AudioPlayer_Play("0:/althold.wav", 100);
+      const FC_GuidedMotion motion = telemetry.connected && telemetry.armed ?
+          telemetry.guided_motion : FC_GUIDED_MOTION_NONE;
+      if (motion != last_motion) {
+        last_motion = motion;
+        if (motion == FC_GUIDED_MOTION_FORWARD)
+          AudioPlayer_Play("0:/patrol.wav", volume_percent);
+        else if (motion == FC_GUIDED_MOTION_RETURN)
+          AudioPlayer_Play("0:/return.wav", volume_percent);
       }
-      else if (last_mode == 5U)
-      {
-        AudioPlayer_Play("0:/loiter.wav", 100);
+
+      if (telemetry.flight_mode != last_mode) {
+        /* Remember first, so a missing WAV will not cause repeated attempts. */
+        last_mode = telemetry.flight_mode;
+        /* ArduPilot Copter mode IDs: 2 = Alt Hold, 5 = Loiter. */
+        if (last_mode == 2U)
+          AudioPlayer_Play("0:/althold.wav", volume_percent);
+        else if (last_mode == 5U)
+          AudioPlayer_Play("0:/loiter.wav", volume_percent);
       }
     }
     osDelay(20);
